@@ -2330,14 +2330,18 @@ dialog.addEventListener('close',()=>{btn.classList.remove('active');btn.setAttri
  const home=document.getElementById('server-home'),underlying=[document.querySelector('body > header'),document.querySelector('body > main'),document.querySelector('body > nav')].filter(Boolean);
  const primary=document.getElementById('server-primary'),secondary=document.getElementById('server-secondary');
  const enter=()=>{home.hidden=true;underlying.forEach(el=>el.inert=false);};
+ const inHost=window.parent!==window;
+ const sendHost=type=>window.parent.postMessage({type,protocol:1},'https://hippo-lab-360.pages.dev');
+ const returnHost=()=>{if(inHost)sendHost('hippo-mirror-return');else location.assign('https://hippo-lab-360.pages.dev/');};
  document.getElementById('server-primary-status').textContent='Ouvrir le serveur principal';
  document.getElementById('server-automation-status').textContent='État non vérifié depuis le miroir';
  const status=document.getElementById('server-secondary-status');status.textContent='Archives accessibles · lecture seule';status.dataset.state='ok';
- primary.addEventListener('click',()=>location.assign('https://hippo-lab-360.pages.dev/'));
+ primary.addEventListener('click',returnHost);
  secondary.addEventListener('click',enter);
- document.getElementById('server-home-button').addEventListener('click',()=>{home.hidden=false;underlying.forEach(el=>el.inert=true);secondary.focus();});
+ document.getElementById('server-home-button').addEventListener('click',()=>{if(inHost){returnHost();return;}home.hidden=false;underlying.forEach(el=>el.inert=true);secondary.focus();});
  document.getElementById('server-backup-return').addEventListener('click',enter);
  home.addEventListener('keydown',e=>{if(e.key==='Escape')enter();});
  enter();
+ if(inHost)sendHost('hippo-mirror-ready');
 })();
 </script></body></html>
