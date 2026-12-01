@@ -1,1 +1,1 @@
-{"schema":"hippo-server-status-v1","server":"github-pages","available":true,"mode":"read_only","built_at":"2026-12-01T16:01:03.186Z","archive_days":3,"observations":1}
+{"schema":"hippo-server-status-v1","server":"github-pages","available":true,"mode":"read_only","built_at":"2026-12-01T16:17:08.277Z","archive_days":3,"observations":1,"interface":"production-mobile","hero_embedded":false}
