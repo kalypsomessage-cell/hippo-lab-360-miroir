@@ -4,6 +4,11 @@ on:
     - cron: "12 8 * * *"
     - cron: "22 10 * * *"
   workflow_dispatch:
+    inputs:
+      install_verified_source:
+        description: Publier la branche gh-pages déjà vérifiée
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -88,6 +93,7 @@ jobs:
       - name: Archiver la copie et demander la publication Pages
         env:
           GH_TOKEN: ${{ github.token }}
+          INSTALL_VERIFIED_SOURCE: ${{ github.event_name == 'workflow_dispatch' && inputs.install_verified_source }}
         shell: bash
         run: |
           set -euo pipefail
@@ -99,8 +105,18 @@ jobs:
             git commit -m 'Synchroniser la copie publique HIPPO'
             git push origin HEAD:refs/heads/gh-pages
           fi
-          read -r deployed state < <(gh api "repos/$GITHUB_REPOSITORY/pages/builds/latest" --jq '[.commit,.status] | @tsv')
+          pages="repos/$GITHUB_REPOSITORY/pages"
+          read -r build_type source root < <(gh api "$pages" --jq '[.build_type,.source.branch,.source.path] | @tsv')
+          if [[ "$INSTALL_VERIFIED_SOURCE" == true && "$build_type $source $root" == 'legacy main /' ]]; then
+            gh api --method PUT "$pages" --input - <<'JSON'
+          {"source":{"branch":"gh-pages","path":"/"}}
+          JSON
+          elif [[ "$build_type $source $root" != 'legacy gh-pages /' ]]; then
+            echo '::error::La source GitHub Pages doit être gh-pages à la racine.'
+            exit 1
+          fi
+          read -r deployed state < <(gh api "$pages/builds/latest" --jq '[.commit,.status] | @tsv')
           if [[ "$deployed" == "$(git rev-parse HEAD)" && "$state" =~ ^(built|building|queued)$ ]]; then
             exit 0
           fi
-          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --jq '{status,commit}'
+          gh api --method POST "$pages/builds" --jq '{status,commit}'
