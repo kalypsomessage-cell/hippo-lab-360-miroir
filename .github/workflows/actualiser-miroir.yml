@@ -3,9 +3,6 @@ on:
   schedule:
     - cron: "12 8 * * *"
     - cron: "22 10 * * *"
-  push:
-    branches: [main]
-    paths: ['.github/workflows/actualiser-miroir.yml']
   workflow_dispatch:
 
 permissions:
@@ -23,6 +20,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
       - name: Lire et vérifier la copie publique Cloudflare
         run: |
           node --input-type=module <<'JS'
@@ -54,6 +53,8 @@ jobs:
                  && !html.includes('GITHUB_AUDIT_TOKEN'),
                  'Formats de publication incompatibles');
           const prior = JSON.parse(fs.readFileSync('archive.json', 'utf8'));
+          const previousStatus = JSON.parse(fs.readFileSync('status.json', 'utf8'));
+          const previousHtml = fs.readFileSync('index.html', 'utf8');
           const {total, hits, certified_backtests} = archive.match;
           assert(Number.isInteger(total) && total >= prior.match.total
                  && Array.isArray(hits) && hits.length === 4
@@ -67,13 +68,20 @@ jobs:
               const retained = archive.dates[day]?.find(race => race.code === earlier.code);
               assert(retained && retained.start === earlier.start, 'Course archivée absente');
               if (earlier.lab !== null) assert.deepEqual(retained.lab, earlier.lab, 'Pronostic archivé modifié');
+              if (earlier.pro !== null) assert.deepEqual(retained.pro, earlier.pro, 'Pronostic Turfistes archivé modifié');
               if (earlier.arrival !== null) assert.deepEqual(retained.arrival, earlier.arrival, 'Arrivée archivée modifiée');
+              if (earlier.arrival_groups) assert.deepEqual(retained.arrival_groups, earlier.arrival_groups, 'Ex æquo archivé modifié');
             }
+          }
+          const sameArchive = JSON.stringify({...archive,built_at:prior.built_at}) === JSON.stringify(prior);
+          const sameStatus = JSON.stringify({...status,built_at:previousStatus.built_at}) === JSON.stringify(previousStatus);
+          if (sameArchive && sameStatus && html.replaceAll(status.built_at, previousStatus.built_at) === previousHtml) {
+            console.log('La publication existante contient les mêmes données et la même interface');
+            process.exit(0);
           }
           fs.writeFileSync('archive.json', JSON.stringify(archive));
           fs.writeFileSync('status.json', JSON.stringify(status));
           fs.writeFileSync('index.html', html);
-          fs.writeFileSync('mobile.html', html);
           JS
       - name: Archiver la copie et demander la publication Pages
         env:
@@ -83,10 +91,11 @@ jobs:
           set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- archive.json index.html mobile.html status.json
+          git add -- .nojekyll archive.json index.html status.json
+          diff -u <(printf '%s\n' .nojekyll archive.json index.html status.json) <(git ls-files)
           if ! git diff --cached --quiet; then
             git commit -m 'Synchroniser la copie publique HIPPO'
-            git push origin HEAD:refs/heads/main
+            git push origin HEAD:refs/heads/gh-pages
           fi
           read -r deployed state < <(gh api "repos/$GITHUB_REPOSITORY/pages/builds/latest" --jq '[.commit,.status] | @tsv')
           if [[ "$deployed" == "$(git rev-parse HEAD)" && "$state" =~ ^(built|building|queued)$ ]]; then
