@@ -58,9 +58,10 @@ jobs:
           const {total, hits, certified_backtests} = archive.match;
           assert(Number.isInteger(total) && total >= prior.match.total
                  && Array.isArray(hits) && hits.length === 4
-                 && hits.every(n => Number.isInteger(n) && n >= 0)
+                 && hits.every((n, i) => Number.isInteger(n) && n >= prior.match.hits[i])
                  && hits.reduce((sum, n) => sum + n, 0) === total
                  && status.observations === total
+                 && status.archive_days === Object.keys(archive.dates).length
                  && certified_backtests >= prior.match.certified_backtests,
                  'Compteurs Match OK incohérents');
           for (const [day, races] of Object.entries(prior.dates)) {
@@ -68,6 +69,7 @@ jobs:
               const retained = archive.dates[day]?.find(race => race.code === earlier.code);
               assert(retained && retained.start === earlier.start, 'Course archivée absente');
               if (earlier.lab !== null) assert.deepEqual(retained.lab, earlier.lab, 'Pronostic archivé modifié');
+              if (earlier.lab_order) assert.deepEqual(retained.lab_order, earlier.lab_order, 'Ordre du pronostic archivé modifié');
               if (earlier.pro !== null) assert.deepEqual(retained.pro, earlier.pro, 'Pronostic Turfistes archivé modifié');
               if (earlier.arrival !== null) assert.deepEqual(retained.arrival, earlier.arrival, 'Arrivée archivée modifiée');
               if (earlier.arrival_groups) assert.deepEqual(retained.arrival_groups, earlier.arrival_groups, 'Ex æquo archivé modifié');
