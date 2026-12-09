@@ -3,6 +3,8 @@ on:
   schedule:
     - cron: "12 8 * * *"
     - cron: "22 10 * * *"
+    # Copie de fin de journee apres la derniere collecte existante.
+    - cron: "45 21 * * *"
   workflow_dispatch:
 
 permissions:
